@@ -7,13 +7,13 @@ Ship disposable API keys without handing over the real one. Give agents and cont
 ## Install
 
 ```bash
-pip install till
+pip install till-ac
 ```
 
 With OpenAI SDK support:
 
 ```bash
-pip install till[openai]
+pip install till-ac[openai]
 ```
 
 ## Quick start

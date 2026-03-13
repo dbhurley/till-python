@@ -55,7 +55,7 @@ def patched_openai(
     except ImportError:
         raise ImportError(
             "The openai package is required for patched_openai(). "
-            "Install it with: pip install till[openai]"
+            "Install it with: pip install till-ac[openai]"
         )
 
     return openai.OpenAI(api_key=scoped_key, base_url=base_url, **kwargs)
