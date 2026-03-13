@@ -154,17 +154,6 @@ except TillError as e:
     print(f"Error {e.status_code}: [{e.code}] {e}")
 ```
 
-## Custom base URL
-
-For self-hosted Till instances:
-
-```python
-client = TillClient(
-    admin_key="till_admin_...",
-    base_url="https://your-till-instance.com",
-)
-```
-
 ## How it works
 
 1. You create a scoped key via the admin API (this SDK)
