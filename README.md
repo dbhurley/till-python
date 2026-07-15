@@ -131,11 +131,14 @@ key = till.create_key(
 )
 ```
 
-Activation limits are reserved before the upstream request. Token and spend
-usage depend on usage data returned by the upstream provider and are recorded
-after a response; the final request can therefore exceed a token or spend
-threshold. Unknown model pricing cannot be counted toward a spend threshold.
-Do not treat these controls as a substitute for provider-side billing limits.
+Activation limits are reserved before the upstream request. For token- or
+spend-limited generation calls, Till also requires a declared output-token cap
+and reserves a conservative upper bound before dispatch, preventing concurrent
+requests from overshooting the configured budget. The reservation is reconciled
+to usage reported by the provider. Spend-limited requests with unknown model
+pricing are rejected, and responses without provider usage data do not consume
+the reserved token or spend budget. Keep provider-side billing limits as a
+second layer of defense.
 
 ## Async usage
 
