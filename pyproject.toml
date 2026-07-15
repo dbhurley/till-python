@@ -4,14 +4,12 @@ build-backend = "hatchling.build"
 
 [project]
 name = "till-ac"
-version = "0.1.1"
-description = "Python SDK for Till - activation-limited API key proxy"
+version = "0.2.0"
+description = "Typed Python SDK for the Till scoped API key service"
 readme = "README.md"
 license = "MIT"
 requires-python = ">=3.9"
-authors = [
-    { name = "DBH Ventures", email = "hello@till.ac" },
-]
+authors = [{ name = "DBH Ventures" }]
 keywords = ["api-keys", "proxy", "activation-limits", "ai", "openai", "anthropic", "llm"]
 classifiers = [
     "Development Status :: 4 - Beta",
@@ -33,12 +31,38 @@ dependencies = [
 
 [project.optional-dependencies]
 openai = ["openai>=1.0.0"]
+dev = [
+    "build>=1.2.2",
+    "mypy>=1.11.0",
+    "pytest>=8.3.0",
+    "pytest-asyncio>=0.24.0",
+    "ruff>=0.9.0",
+    "twine>=6.0.0",
+]
 
 [project.urls]
 Homepage = "https://till.ac"
-Documentation = "https://till.ac"
+Documentation = "https://till.ac/docs"
 Repository = "https://github.com/dbhurley/till-python"
 Issues = "https://github.com/dbhurley/till-python/issues"
 
 [tool.hatch.build.targets.wheel]
 packages = ["till"]
+
+[tool.pytest.ini_options]
+addopts = "-ra --strict-markers --strict-config"
+testpaths = ["tests"]
+asyncio_mode = "auto"
+
+[tool.ruff]
+target-version = "py39"
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "SIM"]
+
+[tool.mypy]
+python_version = "3.9"
+strict = true
+packages = ["till"]
+warn_unreachable = true

@@ -1,8 +1,11 @@
-# till
+# till-ac
 
-Python SDK for [Till](https://till.ac) - activation-limited API key proxy.
+Typed Python SDK for [Till](https://till.ac), a hosted service for issuing
+activation-limited API keys without storing upstream provider credentials in
+the Till database.
 
-Ship disposable API keys without handing over the real one. Give agents and contractors scoped access that auto-expires after N activations, tokens, or dollars spent.
+> **Beta:** Till and this SDK are under active development. Test your limits
+> and recovery path before using scoped keys in critical production systems.
 
 ## Install
 
@@ -10,49 +13,43 @@ Ship disposable API keys without handing over the real one. Give agents and cont
 pip install till-ac
 ```
 
-With OpenAI SDK support:
+Python 3.9 through 3.13 are supported. To install the optional OpenAI helper:
 
 ```bash
-pip install till-ac[openai]
+pip install "till-ac[openai]"
 ```
 
-## Quick start
-
-### Create and manage scoped keys
+## Create and manage a key
 
 ```python
 from till import TillClient
 
-client = TillClient(admin_key="till_admin_...")
+with TillClient(admin_key="till_admin_...") as till:
+    key = till.create_key(
+        provider="openai",
+        upstream_key="sk-proj-...",
+        max_activations=50,
+        name="research-agent",
+        expires_at="2026-08-01T00:00:00Z",
+    )
 
-# Create a scoped key (50 activations, then dead)
-key = client.create_key(
-    provider="openai",
-    upstream_key="sk-proj-...",
-    max_activations=50,
-    name="research-agent",
-)
-
-# This is shown once - save it
-print(key.scoped_key)  # till_sk_abc123.xyz...
-
-# List all keys
-for k in client.list_keys():
-    print(f"{k.metadata.get('name')}: {k.used_activations}/{k.max_activations}")
-
-# Revoke a key
-client.revoke_key(key.id)
+    # The complete scoped key is returned only when it is issued or rotated.
+    print(key.scoped_key)
 ```
 
-### Use scoped keys with OpenAI
+Keep the admin key in a secret manager and use it only from a trusted backend.
+It can create, change, rotate, and revoke scoped keys for the account. Never
+put an admin key in browser code, a mobile application, logs, or source control.
 
-The scoped key works as a drop-in replacement. Just point the base URL at Till:
+## Use a scoped key
+
+Till exposes an OpenAI-compatible base URL:
 
 ```python
-import openai
+from openai import OpenAI
 
-client = openai.OpenAI(
-    api_key="till_sk_abc123.xyz...",
+client = OpenAI(
+    api_key="till_sk_...",
     base_url="https://api.till.ac/v1",
 )
 
@@ -62,111 +59,141 @@ response = client.chat.completions.create(
 )
 ```
 
-Or use the helper:
+The optional helper configures the same client:
 
 ```python
 from till.openai_compat import patched_openai
 
-client = patched_openai("till_sk_abc123.xyz...")
-
-response = client.chat.completions.create(
-    model="gpt-4o",
-    messages=[{"role": "user", "content": "Hello"}],
-)
+client = patched_openai("till_sk_...")
 ```
 
-### Set token and dollar limits
+## Pagination and filters
 
 ```python
-# Key dies after 100K tokens OR $5, whichever comes first
-key = client.create_key(
+from till import KeyListFilters, TillClient
+
+with TillClient(admin_key="till_admin_...") as till:
+    page = till.list_keys_page(
+        KeyListFilters(
+            provider="anthropic",
+            status="active",
+            search="research",
+            sort="created_at",
+            order="desc",
+            limit=25,
+            offset=0,
+        )
+    )
+    print(page.total, page.keys)
+```
+
+`list_keys()` remains available and returns just the keys in one page. The
+server accepts up to 200 keys per page.
+
+## Current admin resources
+
+The synchronous and asynchronous clients provide matching methods:
+
+| Operation | Method |
+| --- | --- |
+| Account summary | `account()` |
+| Create one key | `create_key(...)` |
+| Create up to 100 keys | `bulk_create_keys([...])` |
+| List/filter keys | `list_keys_page(filters)` |
+| Fetch one key | `get_key(key_id)` |
+| Change limits, metadata, IPs, or expiry | `update_key(key_id, ...)` |
+| Clone with a newly supplied upstream key | `clone_key(key_id, upstream_key, ...)` |
+| Rotate the scoped credential | `rotate_key(key_id, upstream_key)` |
+| Reactivate an exhausted or expired key | `reactivate_key(key_id, ...)` |
+| Inspect utilization | `get_key_usage(key_id)` / `key_stats()` |
+| Revoke keys | `revoke_key(key_id)` / `bulk_revoke_keys(ids)` |
+
+The original upstream credential cannot be recovered from Till, so cloning and
+rotation require it to be supplied again.
+
+## Supported providers
+
+Till currently accepts provider identifiers for OpenAI, Anthropic, Google,
+OpenRouter, Mistral, Groq, Together AI, Fireworks AI, Perplexity, DeepSeek,
+xAI, and Cohere. Provider request formats and model availability differ; check
+the [live integrations documentation](https://till.ac/integrations) before
+assuming OpenAI compatibility for a provider.
+
+## Limits and expiration
+
+```python
+key = till.create_key(
     provider="openai",
     upstream_key="sk-proj-...",
-    max_activations=1000,
+    max_activations=1_000,
     max_tokens=100_000,
-    max_spend_cents=500,  # $5.00
-    name="budget-agent",
+    max_spend_cents=500,
 )
 ```
 
-### Async support
+Activation limits are reserved before the upstream request. Token and spend
+usage depend on usage data returned by the upstream provider and are recorded
+after a response; the final request can therefore exceed a token or spend
+threshold. Unknown model pricing cannot be counted toward a spend threshold.
+Do not treat these controls as a substitute for provider-side billing limits.
+
+## Async usage
 
 ```python
 import asyncio
-from till.client import AsyncTillClient
 
-async def main():
-    async with AsyncTillClient(admin_key="till_admin_...") as client:
-        key = await client.create_key(
-            provider="openai",
-            upstream_key="sk-...",
-            max_activations=50,
-        )
-        print(key.scoped_key)
+from till import AsyncTillClient, KeyListFilters
+
+
+async def main() -> None:
+    async with AsyncTillClient(admin_key="till_admin_...") as till:
+        page = await till.list_keys_page(KeyListFilters(status="active"))
+        print(page.total)
+
 
 asyncio.run(main())
 ```
 
-## Multi-provider
-
-Till proxies to OpenAI, Anthropic, and Google. The scoped key holder doesn't need to know which provider they're hitting:
+## Errors and timeouts
 
 ```python
-# OpenAI key
-openai_key = client.create_key(
-    provider="openai",
-    upstream_key="sk-proj-...",
-    max_activations=100,
-)
+import httpx
 
-# Anthropic key
-anthropic_key = client.create_key(
-    provider="anthropic",
-    upstream_key="sk-ant-...",
-    max_activations=100,
-)
-
-# Google key
-google_key = client.create_key(
-    provider="google",
-    upstream_key="AIza...",
-    max_activations=100,
-)
-```
-
-## Account info
-
-```python
-account = client.account()
-print(f"Plan: {account.tenant.plan}")
-print(f"Keys: {account.keys_used}/{account.tenant.max_keys}")
-print(f"Activations this month: {account.tenant.activations_this_month}")
-```
-
-## Error handling
-
-```python
-from till.client import TillError
+from till import TillClient, TillError
 
 try:
-    key = client.create_key(...)
-except TillError as e:
-    print(f"Error {e.status_code}: [{e.code}] {e}")
+    with TillClient("till_admin_...", timeout=httpx.Timeout(10.0, connect=3.0)) as till:
+        till.get_key("key_missing")
+except TillError as error:
+    print(error.status_code, error.code, error.request_id, error.message)
+except httpx.TransportError as error:
+    print(f"Network failure: {error}")
 ```
 
-## How it works
+API failures raise `TillError`. Network errors and timeouts retain httpx's
+standard exception types so existing retry and observability code keeps
+working. Mutating calls are not retried automatically.
 
-1. You create a scoped key via the admin API (this SDK)
-2. The upstream API key is encrypted into the scoped token - Till's database stores zero upstream keys
-3. Hand the scoped key to an agent/contractor
-4. They use it exactly like a normal API key (pointed at Till's proxy URL)
-5. After N activations (or token/dollar limit), the key auto-expires
+## Security model
 
-## Links
+Till embeds an encrypted upstream credential in the scoped token instead of
+storing that credential in its database. The Till proxy still decrypts and
+uses the credential in memory while forwarding a request. Protect scoped keys
+as secrets, grant the smallest practical limits, add an expiry when possible,
+and revoke them when work ends.
 
-- [Till homepage](https://till.ac)
-- [Dashboard](https://api.till.ac/dashboard)
-- [API reference](https://till.ac)
+See [Till's site](https://till.ac) for service documentation and policies.
+
+## Development
+
+```bash
+python -m pip install -e ".[dev]"
+ruff check .
+mypy
+pytest
+python -m build
+twine check dist/*
+```
 
 ## License
 

@@ -1,18 +1,36 @@
-"""Till - Activation-limited API key proxy SDK."""
+"""Official Python SDK for the Till admin API."""
 
-from till.client import TillClient
+from till.client import AsyncTillClient, TillClient, TillError
 from till.models import (
+    AccountSummary,
+    BulkCreateResult,
+    BulkRevokeResult,
+    KeyListFilters,
+    KeyPage,
+    KeyStats,
+    KeyUsage,
+    Provider,
+    RotatedKey,
     ScopedKey,
     ScopedKeyCreate,
     Tenant,
-    AccountSummary,
 )
 
-__version__ = "0.1.1"
+__version__ = "0.2.0"
 __all__ = [
     "TillClient",
+    "AsyncTillClient",
+    "TillError",
     "ScopedKey",
     "ScopedKeyCreate",
     "Tenant",
     "AccountSummary",
+    "KeyListFilters",
+    "KeyPage",
+    "KeyStats",
+    "KeyUsage",
+    "Provider",
+    "RotatedKey",
+    "BulkCreateResult",
+    "BulkRevokeResult",
 ]

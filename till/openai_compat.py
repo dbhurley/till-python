@@ -26,7 +26,7 @@ Or manually::
 
 from __future__ import annotations
 
-from typing import Optional
+from typing import Any
 
 TILL_BASE_URL = "https://api.till.ac/v1"
 
@@ -34,8 +34,8 @@ TILL_BASE_URL = "https://api.till.ac/v1"
 def patched_openai(
     scoped_key: str,
     base_url: str = TILL_BASE_URL,
-    **kwargs,
-):
+    **kwargs: Any,
+) -> Any:
     """Create an OpenAI client that routes through Till.
 
     Args:
@@ -48,15 +48,15 @@ def patched_openai(
 
     Raises:
         ImportError: If the ``openai`` package is not installed.
-            Install it with: ``pip install till[openai]``
+            Install it with: ``pip install till-ac[openai]``
     """
     try:
-        import openai
+        import openai  # type: ignore[import-not-found]
     except ImportError:
         raise ImportError(
             "The openai package is required for patched_openai(). "
             "Install it with: pip install till-ac[openai]"
-        )
+        ) from None
 
     return openai.OpenAI(api_key=scoped_key, base_url=base_url, **kwargs)
 
@@ -64,8 +64,8 @@ def patched_openai(
 def patched_async_openai(
     scoped_key: str,
     base_url: str = TILL_BASE_URL,
-    **kwargs,
-):
+    **kwargs: Any,
+) -> Any:
     """Create an async OpenAI client that routes through Till.
 
     Args:
@@ -81,7 +81,7 @@ def patched_async_openai(
     except ImportError:
         raise ImportError(
             "The openai package is required. "
-            "Install with: pip install till[openai]"
-        )
+            "Install with: pip install till-ac[openai]"
+        ) from None
 
     return openai.AsyncOpenAI(api_key=scoped_key, base_url=base_url, **kwargs)
